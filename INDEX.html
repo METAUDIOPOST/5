@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRICASTI SYNC · Vocal Chain Tempo Console</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Archivo:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --panel:#fafbfa; --module:#ffffff; --module-hi:#f4f6f5; --groove:#e3e6e3;
+  --led:#2f5d49; --led-dim:#a9c3b6; --amber:#394253; --red:#b0574a;
+  --txt:#2f3338; --muted:#8b9190; --ok:#3e8e5f;
+  --mono:'JetBrains Mono',ui-monospace,monospace; --sans:'Archivo',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--panel);color:var(--txt);font-family:var(--sans);min-height:100vh;
+  background-image:radial-gradient(ellipse 80% 50% at 50% -10%,#e9f0ec 0%,transparent 60%);}
+.rack{max-width:1060px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--groove);padding-bottom:14px;margin-bottom:22px;flex-wrap:wrap;gap:8px}
+h1{font-size:17px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#333641}
+h1 .dot{color:#3e6b57}
+header .sub{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.08em}
+.mod{background:var(--module);border:1px solid var(--groove);border-radius:10px;margin-bottom:16px;overflow:hidden;
+  box-shadow:0 1px 2px rgba(40,50,45,.05),0 10px 28px rgba(40,50,45,.06)}
+.mod-head{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--groove);background:var(--module-hi)}
+.mod-head .tag{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.mod-head .name{font-size:13px;font-weight:600;letter-spacing:.06em;color:#333641}
+.mod-body{padding:16px}
+.screw{width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #d7dbd8 inset;margin-left:auto}
+/* ---- input module ---- */
+.io-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+button{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;
+  background:#fff;color:#3a4046;border:1px solid #d9dedb;border-radius:7px;padding:10px 18px;transition:all .12s}
+button:hover{background:#f2f5f3;border-color:#c6cec9}
+button:active{transform:translateY(1px)}
+button.primary{background:#3e6b57;border-color:#3e6b57;color:#fff}
+button.primary:hover{background:#35604d}
+button.armed{background:#b0574a;border-color:#b0574a;color:#fff}
+button.armed:hover{background:#9e4c40}
+button.lock-on{background:#e6f2ec;border-color:#3e8e5f;color:#2e6b4a}
+.meter{flex:1;min-width:160px;height:10px;background:#eef1ef;border:1px solid #dfe4e1;border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#8fc3a8,#3e8e5f 60%,#d9a441 85%,#b0574a);transition:width .06s linear}
+.status{font-family:var(--mono);font-size:11px;color:var(--muted);min-width:180px}
+.status b{color:#2f5d49;font-weight:600}
+input[type=number]{font-family:var(--mono);font-size:13px;background:#fff;border:1px solid #dce0dd;color:var(--txt);border-radius:7px;padding:9px 10px;width:86px;text-align:center}
+input[type=number]:focus{outline:none;border-color:#3e6b57}
+label.inl{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+/* ---- LED display ---- */
+.display{display:flex;align-items:center;gap:26px;justify-content:center;padding:26px 16px;flex-wrap:wrap;
+  background:linear-gradient(180deg,#f7faf8,#edf3f0);border:1px solid #dfe6e2;border-radius:10px;margin-bottom:16px;position:relative;
+  box-shadow:0 1px 2px rgba(40,50,45,.04)}
+.bpm-led{font-family:var(--mono);font-weight:700;font-size:88px;line-height:1;color:#2f5d49;letter-spacing:.04em;
+  text-shadow:0 0 22px rgba(62,107,87,.22);font-variant-numeric:tabular-nums}
+.bpm-led small{font-size:22px;color:var(--led-dim);letter-spacing:.2em;text-shadow:none;margin-left:8px}
+.beat-lamp{width:16px;height:16px;border-radius:50%;background:#e6ece9;border:1px solid #cfd8d3;transition:background .05s,box-shadow .05s}
+.beat-lamp.on{background:#3e8e5f;box-shadow:0 0 14px rgba(62,142,95,.55)}
+.conf{position:absolute;right:16px;bottom:10px;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.12em}
+.conf b{color:var(--ok);font-weight:600}
+.musical{position:absolute;left:16px;bottom:10px;font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.12em}
+/* ---- parameter grids ---- */
+.units{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.units{grid-template-columns:1fr}.bpm-led{font-size:64px}}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px}
+th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500;text-align:left;padding:6px 10px;border-bottom:1px solid var(--groove)}
+td{padding:8px 10px;border-bottom:1px solid #eef0ee}
+tr:last-child td{border-bottom:none}
+td.val{color:#2f5d49;text-align:right;font-weight:600}
+td.val.amber{color:#394253}
+tr.rec td{background:rgba(62,107,87,.08)}
+tr.rec td:first-child::after{content:" ◀ REC";font-size:9px;color:#2e6b4a;letter-spacing:.1em;font-weight:700}
+.m7 .mod-head .name::before,.tc .mod-head .name::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px;vertical-align:1px}
+.m7 .mod-head .name::before{background:#3e6b57}
+.tc .mod-head .name::before{background:#394253}
+.note{font-family:var(--mono);font-size:10.5px;color:#78807d;padding:10px 12px;border-top:1px solid #eceeec;line-height:1.7;letter-spacing:.02em;background:#fbfcfb}
+.note em{color:#2e6b4a;font-style:normal;font-weight:600}
+/* ---- MIDI ---- */
+.midi-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+select{font-family:var(--mono);font-size:12px;background:#fff;border:1px solid #dce0dd;color:var(--txt);border-radius:7px;padding:9px 10px}
+.midi-log{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:10px;letter-spacing:.04em}
+footer{font-family:var(--mono);font-size:10px;color:#b3b9b5;letter-spacing:.1em;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+<div class="rack">
+<header>
+  <h1>BRICASTI SYNC<span class="dot">.</span></h1>
+  <div class="sub">β58A → NEVE → M7 → TC2290 · TEMPO-LINKED FX CONSOLE</div>
+</header>
+
+<!-- INPUT / DETECTION -->
+<div class="mod">
+  <div class="mod-head"><span class="tag">01 · Input</span><span class="name">Live Monitor / BPM Detect</span><span class="screw"></span></div>
+  <div class="mod-body io-row">
+    <button id="btnStart" class="primary">▶ Monitor Start</button>
+    <div class="meter"><i id="lvl"></i></div>
+    <div class="status" id="status">IDLE — 입력 대기</div>
+    <button id="btnTap">TAP</button>
+    <label class="inl">Manual <input type="number" id="manualBpm" min="40" max="220" step="0.1" placeholder="---"></label>
+    <button id="btnLock">🔒 LOCK</button>
+  </div>
+</div>
+
+<!-- LED DISPLAY -->
+<div class="display">
+  <div class="beat-lamp" id="lamp"></div>
+  <div class="bpm-led"><span id="bpmVal">---</span><small>BPM</small></div>
+  <div class="beat-lamp" id="lamp2"></div>
+  <div class="musical" id="musical">♩ = --- ms · 1 BAR = --- ms</div>
+  <div class="conf">CONF <b id="conf">--</b></div>
+</div>
+
+<!-- PARAMETER UNITS -->
+<div class="units">
+  <div class="mod m7">
+    <div class="mod-head"><span class="tag">02A · Reverb 1</span><span class="name">M7 — VOCAL PLATE</span><span class="screw"></span></div>
+    <table>
+      <tr><th>Parameter</th><th>Sync</th><th style="text-align:right">Value</th></tr>
+      <tr id="vp64"><td>Pre Delay — tight</td><td>1/64</td><td class="val" id="vpV64">--</td></tr>
+      <tr id="vp32"><td>Pre Delay — vocal std.</td><td>1/32</td><td class="val" id="vpV32">--</td></tr>
+      <tr><td>RT — tail ≈ 1 bar</td><td>4♩</td><td class="val" id="vpRt">--</td></tr>
+      <tr><td>RT short — up-tempo cut</td><td>3♩</td><td class="val" id="vpRtS">--</td></tr>
+      <tr><td>ER→Late spacing</td><td>1/128</td><td class="val" id="vpV128">--</td></tr>
+    </table>
+    <div class="note">플레이트 = 근접감·밀도 담당. BPM ≥118 이면 <em>1/64</em> + RT 3♩로 컷,
+    그 외 <em>1/32</em> + 4♩. Density/HF Rolloff는 세션 프리셋 유지.</div>
+  </div>
+
+  <div class="mod m7">
+    <div class="mod-head"><span class="tag">02B · Reverb 2</span><span class="name">M7 — MEDIUM HALL</span><span class="screw"></span></div>
+    <table>
+      <tr><th>Parameter</th><th>Sync</th><th style="text-align:right">Value</th></tr>
+      <tr id="mh32"><td>Pre Delay — std.</td><td>1/32</td><td class="val" id="mhV32">--</td></tr>
+      <tr id="mh16"><td>Pre Delay — open ballad</td><td>1/16</td><td class="val" id="mhV16">--</td></tr>
+      <tr><td>RT — tail ≈ 1.5 bar</td><td>6♩</td><td class="val" id="mhRt">--</td></tr>
+      <tr><td>RT long — ballad wash</td><td>8♩</td><td class="val" id="mhRtL">--</td></tr>
+      <tr><td>ER→Late spacing</td><td>1/64</td><td class="val" id="mhV64">--</td></tr>
+    </table>
+    <div class="note">홀 = 공간·깊이 담당. BPM ≤92 발라드는 <em>1/16</em> + RT 8♩(2 bar)까지 개방,
+    그 외 <em>1/32</em> + 6♩. 플레이트보다 프리딜레이 한 단계 길게 → 레이어 분리.</div>
+  </div>
+
+  <div class="mod tc" style="grid-column:1/-1">
+    <div class="mod-head"><span class="tag">03 · Delay</span><span class="name">TC 2290 — Dynamic Delay</span><span class="screw"></span></div>
+    <table>
+      <tr><th>Subdivision</th><th>Feel</th><th style="text-align:right">Time</th></tr>
+      <tr><td>1/16</td><td>slap-ish</td><td class="val amber" id="d16">--</td></tr>
+      <tr><td>1/8 Triplet</td><td>swing</td><td class="val amber" id="d8t">--</td></tr>
+      <tr id="rowD8"><td>1/8</td><td>vocal std.</td><td class="val amber" id="d8">--</td></tr>
+      <tr id="rowD8d"><td>1/8 Dotted</td><td>groove push</td><td class="val amber" id="d8d">--</td></tr>
+      <tr><td>1/4</td><td>echo</td><td class="val amber" id="d4">--</td></tr>
+      <tr><td>1/4 Dotted</td><td>wide ambient</td><td class="val amber" id="d4d">--</td></tr>
+    </table>
+    <div class="note">Dynamic Delay 유지 — 보컬 통과 시 덕킹, 어절 사이에서 리턴.
+    피드백은 <em>2–3 리핏</em> 기준. 120↑ 트랙은 1/8, 발라드는 1/4 Dotted부터.</div>
+  </div>
+</div>
+
+<!-- MIDI OUT -->
+<div class="mod">
+  <div class="mod-head"><span class="tag">04 · Remote</span><span class="name">MIDI Out (optional)</span><span class="screw"></span></div>
+  <div class="mod-body">
+    <div class="midi-row">
+      <button id="btnMidi">MIDI Enable</button>
+      <select id="midiDev" disabled><option>— no device —</option></select>
+      <label class="inl">CH <input type="number" id="midiCh" min="1" max="16" value="1" style="width:56px"></label>
+      <label class="inl">PreDelay CC# <input type="number" id="ccPd" min="0" max="127" value="20" style="width:64px"></label>
+      <label class="inl">RT CC# <input type="number" id="ccRt" min="0" max="127" value="21" style="width:64px"></label>
+      <button id="btnSend" class="armed">SEND ▸ M7</button>
+    </div>
+    <div class="midi-log" id="midiLog">M7 MIDI 리모트 맵에 맞춰 CC# 지정 후 전송. PreDelay = 1/32값(ms→0–127 스케일), RT = Plate 기준.</div>
+  </div>
+</div>
+
+<footer>BRICASTI SYNC CONSOLE · AUTOCORRELATION TEMPO ENGINE · 60–190 BPM RANGE<br>
+file:// 에서 열면 마이크 차단됨 → 터미널: <span style="color:#8b9190">cd 파일위치 && python3 -m http.server 8080</span> → <span style="color:#3e6b57">http://localhost:8080/bricasti-sync-console.html</span></footer>
+</div>
+
+<script>
+/* ================= TEMPO ENGINE ================= */
+const SR_HOP = 1024;                 // hop size (samples)
+let ctx, analyser, procNode, running = false, locked = false;
+let hopSec = SR_HOP / 44100;
+let env = [];                        // onset envelope ring buffer
+const ENV_SECONDS = 9;
+let envMax;
+let prevMag = null;
+let bpmHistory = [];
+let currentBpm = null, confidence = 0;
+let lampTimer = 0, energySmooth = 0, threshold = 0;
+
+const $ = id => document.getElementById(id);
+
+async function startMonitor(){
+  if(running){ stopMonitor(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $('status').innerHTML = '<b style="color:#b0574a">file:// 차단</b> — localhost로 실행 필요 (하단 안내)';
+    return;
+  }
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:{
+      echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+    ctx = new (window.AudioContext||window.webkitAudioContext)();
+    hopSec = SR_HOP / ctx.sampleRate;
+    envMax = Math.round(ENV_SECONDS / hopSec);
+    const src = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    procNode = ctx.createScriptProcessor(SR_HOP, 1, 1);
+    src.connect(analyser);
+    analyser.connect(procNode);
+    procNode.connect(ctx.destination); // required by some browsers; outputs silence
+    const freqBins = new Float32Array(analyser.frequencyBinCount);
+
+    procNode.onaudioprocess = (e)=>{
+      // level meter (time domain RMS)
+      const buf = e.inputBuffer.getChannelData(0);
+      let rms=0; for(let i=0;i<buf.length;i++) rms+=buf[i]*buf[i];
+      rms = Math.sqrt(rms/buf.length);
+      $('lvl').style.width = Math.min(100, rms*320) + '%';
+
+      // spectral flux onset (half-wave rectified, low/mid weighted)
+      analyser.getFloatFrequencyData(freqBins);
+      let flux = 0;
+      const n = freqBins.length;
+      if(prevMag){
+        for(let i=1;i<n;i++){
+          const m = Math.pow(10, freqBins[i]/20);
+          const d = m - prevMag[i];
+          if(d>0){
+            const w = i < n*0.25 ? 2.0 : (i < n*0.6 ? 1.0 : 0.4); // kick/snare weighting
+            flux += d*w;
+          }
+          prevMag[i] = m;
+        }
+      } else {
+        prevMag = new Float32Array(n);
+        for(let i=0;i<n;i++) prevMag[i]=Math.pow(10,freqBins[i]/20);
+      }
+      env.push(flux);
+      if(env.length > envMax) env.shift();
+
+      // beat lamp: adaptive threshold flash
+      energySmooth = energySmooth*0.95 + flux*0.05;
+      threshold = threshold*0.9 + energySmooth*1.6*0.1;
+      if(flux > threshold && flux > 0.001 && performance.now()-lampTimer > 180){
+        lampTimer = performance.now();
+        flashLamp();
+      }
+    };
+    running = true;
+    $('btnStart').textContent = '■ Stop';
+    $('btnStart').classList.remove('primary');
+    $('btnStart').classList.add('armed');
+    $('status').innerHTML = 'LISTENING — 분석 중<b>…</b>';
+    setInterval(estimateTempo, 700);
+  }catch(err){
+    let msg = 'MIC 오류: '+err.name;
+    if(err.name==='NotAllowedError')      msg = '권한 거부 — 주소창 자물쇠 🔒 → 마이크 허용 후 새로고침. macOS: 시스템 설정 → 개인정보 보호 → 마이크 → 브라우저 ON';
+    else if(err.name==='NotFoundError')   msg = '입력 디바이스 없음 — 오디오 인터페이스/마이크 연결 확인';
+    else if(err.name==='NotReadableError')msg = '디바이스 점유 중 — 다른 앱(DAW 등)이 독점 모드로 사용 중인지 확인';
+    else if(err.name==='SecurityError')   msg = '보안 컨텍스트 아님 — http://localhost 로 실행 필요';
+    $('status').innerHTML = '<b style="color:#b0574a">'+msg+'</b>';
+  }
+}
+function stopMonitor(){
+  if(procNode) procNode.disconnect();
+  if(ctx) ctx.close();
+  running = false;
+  $('btnStart').textContent = '▶ Monitor Start';
+  $('btnStart').classList.add('primary');
+  $('btnStart').classList.remove('armed');
+  $('status').textContent = 'STOPPED';
+}
+function flashLamp(){
+  [$('lamp'),$('lamp2')].forEach(l=>{ l.classList.add('on'); setTimeout(()=>l.classList.remove('on'),90); });
+}
+
+/* autocorrelation tempo estimate over onset envelope */
+function estimateTempo(){
+  if(!running || locked || env.length < envMax*0.6) return;
+  const x = env.slice();
+  const mean = x.reduce((a,b)=>a+b,0)/x.length;
+  const xs = x.map(v=>v-mean);
+  const minBpm=60, maxBpm=190;
+  const minLag = Math.floor(60/(maxBpm)/hopSec);
+  const maxLag = Math.ceil(60/(minBpm)/hopSec);
+  let best= {lag:0, score:-1}; let sum=0, count=0;
+  for(let lag=minLag; lag<=maxLag && lag<xs.length; lag++){
+    let ac=0;
+    for(let i=0;i<xs.length-lag;i++) ac += xs[i]*xs[i+lag];
+    ac /= (xs.length-lag);
+    // log-gaussian prior centered ~112 BPM (K-pop/pop territory)
+    const bpm = 60/(lag*hopSec);
+    const prior = Math.exp(-0.5*Math.pow(Math.log2(bpm/112)/0.9,2));
+    const score = ac*prior;
+    sum += score; count++;
+    if(score > best.score) best = {lag, score};
+  }
+  if(best.lag===0) return;
+  let bpm = 60/(best.lag*hopSec);
+  // octave fold into 65–160
+  while(bpm < 65) bpm*=2;
+  while(bpm > 160) bpm/=2;
+  confidence = Math.min(99, Math.round((best.score/(sum/count))*12));
+
+  bpmHistory.push(bpm);
+  if(bpmHistory.length>9) bpmHistory.shift();
+  const sorted=[...bpmHistory].sort((a,b)=>a-b);
+  const med = sorted[Math.floor(sorted.length/2)];
+  setBpm(med, true);
+}
+
+/* ================= TAP / MANUAL / LOCK ================= */
+let taps=[];
+$('btnTap').addEventListener('click',()=>{
+  const t=performance.now();
+  taps = taps.filter(x=>t-x<3000); taps.push(t);
+  if(taps.length>=2){
+    const iv=[]; for(let i=1;i<taps.length;i++) iv.push(taps[i]-taps[i-1]);
+    const avg=iv.reduce((a,b)=>a+b,0)/iv.length;
+    setBpm(60000/avg,false);
+    $('status').innerHTML='TAP TEMPO — <b>'+taps.length+' taps</b>';
+  }
+  flashLamp();
+});
+$('manualBpm').addEventListener('change',e=>{
+  const v=parseFloat(e.target.value);
+  if(v>=40&&v<=220){ setBpm(v,false); $('status').innerHTML='MANUAL — <b>fixed</b>'; }
+});
+$('btnLock').addEventListener('click',()=>{
+  locked=!locked;
+  $('btnLock').classList.toggle('lock-on',locked);
+  $('btnLock').textContent = locked?'🔒 LOCKED':'🔒 LOCK';
+});
+
+/* ================= PARAM CALC ================= */
+function ms(v){ return v.toFixed(1)+' ms'; }
+function setBpm(bpm, fromDetect){
+  currentBpm = Math.round(bpm*10)/10;
+  const q = 60000/currentBpm;           // quarter note ms
+  $('bpmVal').textContent = currentBpm.toFixed(1);
+  $('conf').textContent = fromDetect ? confidence+'%' : 'MAN';
+  $('musical').textContent = '♩ = '+q.toFixed(1)+' ms · 1 BAR = '+(q*4).toFixed(0)+' ms';
+
+  // M7 — VOCAL PLATE
+  $('vpV64').textContent  = ms(q/16);
+  $('vpV32').textContent  = ms(q/8);
+  $('vpV128').textContent = ms(q/32);
+  $('vpRt').textContent   = (q*4/1000).toFixed(2)+' s';
+  $('vpRtS').textContent  = (q*3/1000).toFixed(2)+' s';
+  $('vp64').classList.toggle('rec', currentBpm>=118);
+  $('vp32').classList.toggle('rec', currentBpm<118);
+
+  // M7 — MEDIUM HALL
+  $('mhV32').textContent = ms(q/8);
+  $('mhV16').textContent = ms(q/4);
+  $('mhV64').textContent = ms(q/16);
+  $('mhRt').textContent  = (q*6/1000).toFixed(2)+' s';
+  $('mhRtL').textContent = (q*8/1000).toFixed(2)+' s';
+  $('mh16').classList.toggle('rec', currentBpm<=92);
+  $('mh32').classList.toggle('rec', currentBpm>92);
+
+  // TC 2290
+  $('d16').textContent = ms(q/4);
+  $('d8t').textContent = ms(q/3);
+  $('d8').textContent  = ms(q/2);
+  $('d8d').textContent = ms(q*0.75);
+  $('d4').textContent  = ms(q);
+  $('d4d').textContent = ms(q*1.5);
+  $('rowD8').classList.toggle('rec', currentBpm>=110);
+  $('rowD8d').classList.toggle('rec', currentBpm<110);
+}
+
+/* ================= MIDI OUT ================= */
+let midiAccess=null, midiOut=null;
+$('btnMidi').addEventListener('click',async()=>{
+  try{
+    midiAccess = await navigator.requestMIDIAccess();
+    const sel=$('midiDev'); sel.innerHTML=''; sel.disabled=false;
+    const outs=[...midiAccess.outputs.values()];
+    if(!outs.length){ sel.innerHTML='<option>— no device —</option>'; return; }
+    outs.forEach((o,i)=>{ const op=document.createElement('option'); op.value=o.id; op.textContent=o.name; sel.appendChild(op); });
+    midiOut = outs[0];
+    sel.onchange=()=>{ midiOut = midiAccess.outputs.get(sel.value); };
+    $('midiLog').textContent='MIDI READY — '+outs.length+' output(s)';
+  }catch(e){ $('midiLog').textContent='Web MIDI 미지원/거부 — Chrome 계열에서 실행'; }
+});
+$('btnSend').addEventListener('click',()=>{
+  if(!midiOut||!currentBpm){ $('midiLog').textContent='디바이스/BPM 없음'; return; }
+  const ch = (parseInt($('midiCh').value)||1)-1;
+  const q = 60000/currentBpm;
+  const pdMs = q/8;                                   // 1/32 standard
+  const pdCC = Math.min(127, Math.round(pdMs/250*127)); // 0–250ms scale
+  const rtS  = q*4/1000;
+  const rtCC = Math.min(127, Math.round(rtS/10*127));   // 0–10s scale
+  midiOut.send([0xB0|ch, parseInt($('ccPd').value)||20, pdCC]);
+  midiOut.send([0xB0|ch, parseInt($('ccRt').value)||21, rtCC]);
+  $('midiLog').textContent = 'SENT — PreDelay '+pdMs.toFixed(1)+'ms (CC'+$('ccPd').value+'='+pdCC+') · RT '+rtS.toFixed(2)+'s (CC'+$('ccRt').value+'='+rtCC+')';
+});
+
+$('btnStart').addEventListener('click',startMonitor);
+</script>
+</body>
+</html>
